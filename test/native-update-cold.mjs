@@ -20,7 +20,7 @@ registerHooks({ resolve(spec, context, next) {
 } });
 const { boot, loadProfileDirectory, readProfilePatches, createRuntimeResolution, PluginPackages } = await import('@deepseek-ai/dsh-app-boot');
 const { default: Manager } = await import('@deepseek-ai/dsh-plugin-manager');
-const profile = { ...loadProfileDirectory('dsh', dir, installAnchor), home, installAnchor, startedBundles: ['dsh-openai-image'], overlays: [] };
+const profile = { ...loadProfileDirectory('dsh', dir, installAnchor), home, installAnchor, startedBundles: ['dsh-openai-image'], overlayPaths: [] };
 const resolution = await createRuntimeResolution({ installAnchor, profile, home });
 const before = await readFile(join(dir, 'cordis.patch.yml'));
 const settings = JSON.parse(before)[0].config;

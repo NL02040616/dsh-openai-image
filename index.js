@@ -5,7 +5,7 @@ import z from '@deepseek-ai/schemastery';
 import { LlmAdapter, LlmError, attributionHeaders, resolveRetryPolicy } from '@deepseek-ai/dsh-llm';
 import { credentialRef } from '@deepseek-ai/dsh-credentials';
 import { defineTool } from '@deepseek-ai/dsh-tools';
-import { appendPluginRecord } from '@deepseek-ai/dsh-session';
+import { appendPluginRecord } from '@deepseek-ai/dsh-session-store';
 import { ImageGenerationError, MODELS, PROVIDER, QUALITIES, SIZE_PRESETS, generateImage, isTitleRequest, referenceImages, requestFromMessages, textChunks } from './core.js';
 import { installOneShot } from './one-shot.js';
 import { createImageFetch } from './transport.js';

@@ -1,24 +1,22 @@
 {
   "schema": 1,
   "package": "dsh-openai-image",
-  "version": "1.8.0",
-  "publishedAt": "2026-11-10",
-  "sha256": "46f9105c2dabe5ade7abcefe63c2faccfcc97727dfaeae5a222403b33809991c",
+  "version": "1.9.0",
+  "publishedAt": "2026-12-18",
+  "sha256": "ab3ffa91b9535464d214573c7830eca9254272e8efeeafa14207af651bee6c30",
   "dshVersions": [
-    "0.2.2-rc.1"
+    "0.3.0-rc.4"
   ],
   "notes": {
     "zh": [
-      "新增一键更新：无需复制链接或手动卸载，保留模型、画质、尺寸、代理配置和密钥引用。",
-      "下载后校验 SHA-256、版本与兼容性，安装失败时尝试恢复本地旧版包。",
-      "更新进度独立显示，生图时不能更新，重复点击不会重复安装。",
-      "核对实际加载版本；必要时提示完整重启 DSH，不自动重启。1.7.1 及更早版本需先安装本版一次。"
+      "适配 DSH 0.3.0-rc.4 的会话记录、引用和更新接口。",
+      "一键选择画面比例或沿用图1的受支持尺寸。",
+      "追加或替换参考图，按编号移除单张，使用换背景、去杂物、换风格及多图融合提示词。"
     ],
     "en": [
-      "Adds one-click updates without copying links or manual removal, retaining model, quality, size, proxy settings and credential references.",
-      "Verifies SHA-256, package version and compatibility before installation, and attempts local rollback on failure.",
-      "Progress survives plugin replacement; active image requests and duplicate installations are protected.",
-      "Checks the actually loaded version and requests a full DSH restart only when needed. Versions up to 1.7.1 require one manual upgrade to this release."
+      "Supports DSH 0.3.0-rc.4 session records, quoted drafts and plugin updates.",
+      "Choose an aspect ratio or match the first image at supported resolutions.",
+      "Append, replace or remove numbered references and customize editable prompts for backgrounds, object removal, restyling and blending."
     ]
   }
 }

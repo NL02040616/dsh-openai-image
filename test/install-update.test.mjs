@@ -16,7 +16,7 @@ const targetFiles = new Map(files);
 targetFiles.set('package.json', Buffer.from(JSON.stringify({ ...JSON.parse(files.get('package.json')), version: '1.99.0' })));
 const target = pack(targetFiles);
 const release = validateRelease({ schema: 1, package: 'dsh-openai-image', version: '1.99.0', publishedAt: '2026-11-10', sha256: digest(target),
-  dshVersions: ['0.2.2-rc.1'], notes: { zh: ['隔离验证'], en: ['Isolated test'] } });
+  dshVersions: ['0.3.0-rc.4'], notes: { zh: ['隔离验证'], en: ['Isolated test'] } });
 const signal = new AbortController().signal;
 function managerFixture({ installFails = false, removeFails = false, restoreFails = false, restart = false, enabled = true } = {}) {
   let installed = { name: 'dsh-openai-image', version: current, installed: true, availability: 'profile', removable: true, enabled };
@@ -54,19 +54,19 @@ test('release packs and local rollback packs retain every shipped byte, includin
   assert.equal(JSON.parse(existing.get('package.json')).version, '1.7.1');
   for (const [name, bytes] of files) assert.deepEqual(bytes, await readFile(new URL(name, root)));
   assert.ok(files.has('install-update.js')); assert.ok(files.has('update-package.js'));
-  validatePackage(target, '1.99.0', '0.2.2-rc.1', patch);
+  validatePackage(target, '1.99.0', '0.3.0-rc.4', patch);
   assert.throws(() => validatePackage(target, '1.99.0', '0.2.3', patch));
-  assert.throws(() => validatePackage(target, '1.99.0', '0.2.2-rc.1', Buffer.from('different plugin identity')));
+  assert.throws(() => validatePackage(target, '1.99.0', '0.3.0-rc.4', Buffer.from('different plugin identity')));
   assert.throws(() => pack(new Map([['../escape', Buffer.from('bad')]])));
   assert.throws(() => unpack(Buffer.from('not a tarball')));
   const wrong = new Map(targetFiles);
   wrong.set('package.json', Buffer.from(JSON.stringify({ ...JSON.parse(wrong.get('package.json')), scripts: { postinstall: 'malicious' } })));
-  assert.throws(() => validatePackage(pack(wrong), '1.99.0', '0.2.2-rc.1', patch));
+  assert.throws(() => validatePackage(pack(wrong), '1.99.0', '0.3.0-rc.4', patch));
 });
 
 test('download fallback verifies SHA and metadata before producing offline installation and rollback files', async () => {
   const cache = await mkdtemp(join(tmpdir(), 'dsh-update-package-')), calls = [];
-  const prepare = fetchImpl => prepareUpdate({ release, currentVersion: current, dshVersion: '0.2.2-rc.1', directory, cache, fetchImpl, signal });
+  const prepare = fetchImpl => prepareUpdate({ release, currentVersion: current, dshVersion: '0.3.0-rc.4', directory, cache, fetchImpl, signal });
   const paths = await prepare(async url => { calls.push(url); return new Response(calls.length === 1 ? original : target); });
   assert.equal(calls.length, 2); assert.equal(calls[1], release.links.github);
   assert.equal(digest(await readFile(paths.targetPath)), release.sha256);

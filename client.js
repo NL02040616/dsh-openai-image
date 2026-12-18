@@ -151,7 +151,7 @@ window.__ModuleLoader__.load({
   }
   return { kind, definition, info, images, versions };
 })();
-    const installedVersion = "1.8.0";
+    const installedVersion = "1.9.0";
     const createUpdateClient = function createUpdateClient({ currentVersion, fetcher, storage, now = Date.now,
   setTimer = setTimeout, clearTimer = clearTimeout }) {
   const interval = 86400000, key = `dsh.openaiImage.updates.v1:${currentVersion}`;
@@ -229,6 +229,16 @@ window.__ModuleLoader__.load({
         cancel: '取消画图', newImage: '新建图片 · 不使用历史图片', references: '参考图：{count} 张（上方缩略图）',
         clear: '清空参考图', hint: '输入画面描述或修改要求，然后发送。完成后自动回到普通聊天。',
         edit: '继续修改', editTip: '将这张图片放入参考图栏，再输入修改要求', loading: '读取图片…',
+        append: '追加为参考图', replaceRefs: '替换参考图', appendTip: '保留已有图片，按点击顺序追加', limit: '最多支持 16 张参考图，请先移除部分图片。',
+        ratios: '画面比例', inspiration: '创作灵感', quickEdit: '快捷修改', refNumber: '图{index}', removeRef: '移除图{index}',
+        poster: '海报设计', posterPrompt: '设计一张海报，主体突出，构图简洁，顶部预留标题空间，主题是：',
+        photo: '写实摄影', photoPrompt: '自然光摄影，真实材质，浅景深，主体清晰，画面内容是：',
+        illustration: '绘本插画', illustrationPrompt: '手绘绘本风格，柔和配色，细腻纸张纹理，描绘：',
+        background: '换背景', backgroundPrompt: '保留图1的主体、姿态和构图，只替换背景，匹配环境光和阴影。新背景：',
+        cleanup: '去杂物', cleanupPrompt: '保留图1其余区域，按周围纹理、透视和光线自然补全移除区域。要移除的内容：',
+        restyle: '换风格', restylePrompt: '保持图1的主体特征和构图不变，将画面风格改为：',
+        fusion: '多图融合', fusionPrompt: '以图1为主体，参考图2的色彩、材质和光影，融合为一张自然统一的画面。',
+        originalSize: '沿用图1尺寸',
         changed: '输入内容已变化，请再次点击“继续修改”。', unavailable: '当前无法编辑，请等待回复完成后重试。',
         unsupported: '只支持 PNG、JPEG 或 WebP 参考图。', failed: '无法读取参考图，请重试。',
         busy: '请等待当前回复完成', otherCommand: '请先完成或移除当前命令。',
@@ -277,6 +287,16 @@ window.__ModuleLoader__.load({
         cancel: 'Cancel image', newImage: 'New image · no history images', references: 'References: {count} (thumbnails above)',
         clear: 'Clear references', hint: 'Describe the image or changes, then send. The next message returns to normal chat.',
         edit: 'Edit this image', editTip: 'Use this image as the reference, then describe your changes', loading: 'Loading image…',
+        append: 'Add as reference', replaceRefs: 'Replace references', appendTip: 'Keep existing references and add this image last', limit: 'Remove a reference first. The maximum is 16.',
+        ratios: 'Aspect ratio', inspiration: 'Ideas', quickEdit: 'Quick edits', refNumber: 'Image {index}', removeRef: 'Remove image {index}',
+        poster: 'Poster', posterPrompt: 'Design a clean poster with a strong focal point and room for a title at the top. Subject: ',
+        photo: 'Photography', photoPrompt: 'Natural light, realistic materials, shallow depth of field, sharp subject. Scene: ',
+        illustration: 'Storybook', illustrationPrompt: 'Hand-painted storybook illustration, soft colors and fine paper texture. Scene: ',
+        background: 'Background', backgroundPrompt: 'Keep the subject, pose and composition of image 1. Match the lighting and shadows to this new background: ',
+        cleanup: 'Remove objects', cleanupPrompt: 'Preserve the rest of image 1. Fill the removed area with matching textures, perspective and light. Remove: ',
+        restyle: 'Restyle', restylePrompt: 'Keep the subject and composition of image 1. Change the style to: ',
+        fusion: 'Blend images', fusionPrompt: 'Use the subject of image 1 with the colors, materials and lighting of image 2 in one cohesive scene.',
+        originalSize: 'Match image 1',
         changed: 'The draft changed. Click Edit this image again.', unavailable: 'Wait for the current reply before editing.',
         unsupported: 'Use a PNG, JPEG or WebP reference image.', failed: 'Could not load the reference. Try again.',
         busy: 'Wait for the current reply', otherCommand: 'Finish or remove the current command first.',
@@ -316,7 +336,7 @@ window.__ModuleLoader__.load({
       },
     };
     return {
-      inject: ['slots', 'locale', 'conversation', 'uiConversation', 'connection', 'inputTriggers', 'remote', 'remote.commands'],
+      inject: ['slots', 'sessions', 'locale', 'conversation', 'uiConversation', 'connection', 'inputTriggers', 'remote', 'remote.commands'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register('openai-image', descriptions));
         const t = ctx.locale.bind('openai-image');
@@ -324,7 +344,7 @@ window.__ModuleLoader__.load({
         const getSnapshot = () => ctx.locale.getSnapshot();
         const h = React.createElement;
         const active = draft => /^\/(?:image|draw)(?:\s|$)/.test(draft);
-        const editable = input => input && !['adjudicating', 'submitting'].includes(input.phase);
+        const editable = input => input && !['adjudicating', 'submitting', 'sending'].includes(input.phase);
         const buttonStyle = { font: 'inherit', fontSize: 12, borderRadius: 16, padding: '5px 10px', cursor: 'pointer', color: 'var(--dsw-alias-label-primary)', background: 'var(--dsw-alias-button-floating-fill)', border: '1px solid var(--dsw-alias-border-l3)' };
         function useCopy() { React.useSyncExternalStore(subscribe, getSnapshot); return t; }
         let updateStorage;
@@ -350,7 +370,7 @@ window.__ModuleLoader__.load({
           const activePhase = phase => ['preparing', 'installing', 'restoring'].includes(phase);
           const progressKey = Symbol.for('dsh.openaiImage.updateProgress.v1');
           if (window[progressKey]) await window[progressKey].dispose();
-          const fiber = ctx.root.plugin({ name: 'openai-image-update-progress', inject: ['slots'], apply(progressCtx) {
+          const fiber = ctx[Symbol.for('cordis.root')].plugin({ name: 'openai-image-update-progress', inject: ['slots'], apply(progressCtx) {
             let snapshot = initial, timer, stopped = false, failures = 0;
             const listeners = new Set(), controller = new AbortController();
             const emit = value => { snapshot = value; for (const listener of listeners) listener(); };
@@ -491,18 +511,32 @@ window.__ModuleLoader__.load({
           matchClaim: (session, token) => token === '/draw' ? claim(session) : undefined,
           matchEnter: (session, line) => /^\/draw(?:\s|$)/.test(line.trimStart()) ? { claim: claim(session) } : undefined,
         }));
-        function arm(input, inputActions) {
+        function composer(sessionId) {
+          const binding = sessionId && ctx.sessions?.binding(sessionId);
+          return binding ? ctx.conversation.input.for(binding.ctx) : undefined;
+        }
+        // DSH 0.3 exposes quotes on the complete draft, outside useInput.
+        function changeDraft(input, actions, sessionId, text, delta, command) {
+          const shell = composer(sessionId);
+          const shift = item => ({ ...item, offset: item.offset + delta });
+          const quotes = shell?.draftSnapshot?.quotes?.map(shift);
+          actions.setDraft({ text, references: input.occurrences.map(shift), ...(quotes?.length ? { quotes } : {}), ...(command ? { command } : {}) });
+          shell?.focus();
+        }
+        function arm(input, inputActions, sessionId, addition = '') {
           if (!editable(input)) throw new Error(t('unavailable'));
           if (/^\//.test(input.draft) && !active(input.draft)) throw new Error(t('otherCommand'));
-          if (/^\/draw(?:\s|$)/.test(input.draft)) return;
-          const removed = input.draft.match(/^\/image(?:\s|$)/)?.[0].length ?? 0;
-          inputActions.setDraft({ text: `/draw ${input.draft.slice(removed)}`, references: input.occurrences.map(ref => ({ ...ref, offset: ref.offset + 6 - removed })), command: { token: '/draw' } });
-        }
-        function cancel(input, inputActions) {
+          if (!addition && /^\/draw(?:\s|$)/.test(input.draft)) return;
           const removed = input.draft.match(/^\/(?:image|draw)(?:\s|$)/)?.[0].length ?? 0;
-          inputActions.setDraft({ text: input.draft.slice(removed), references: input.occurrences.map(ref => ({ ...ref, offset: ref.offset - removed })) });
+          const body = input.draft.slice(removed);
+          const text = '/draw ' + body + (addition && body.trim() ? '\n' : '') + addition;
+          changeDraft(input, inputActions, sessionId, text, 6 - removed, { token: '/draw' });
         }
-        function DrawButton({ useInput, useSession, inputActions }) {
+        function cancel(input, inputActions, sessionId) {
+          const removed = input.draft.match(/^\/(?:image|draw)(?:\s|$)/)?.[0].length ?? 0;
+          changeDraft(input, inputActions, sessionId, input.draft.slice(removed), -removed);
+        }
+        function DrawButton({ useInput, useSession, inputActions, sessionId }) {
           useCopy();
           const updateState = React.useSyncExternalStore(updates.subscribe, updates.getSnapshot);
           const newer = updateState.result?.status === 'available' && updateState.ignored !== updateState.result.release.version;
@@ -513,7 +547,7 @@ window.__ModuleLoader__.load({
           return h('span', { style: { display: 'inline-flex', gap: 6, alignItems: 'center' } },
             h('button', { type: 'button', style: { ...buttonStyle, color: selected ? 'var(--dsw-alias-state-business-primary)' : buttonStyle.color },
               'aria-pressed': selected, title: running ? t('busy') : t('drawTip'), disabled: running || !editable(input),
-              onClick: () => { try { setError(''); selected ? cancel(input, inputActions) : arm(input, inputActions); } catch (error) { setError(error.message); } },
+              onClick: () => { try { setError(''); selected ? cancel(input, inputActions, sessionId) : arm(input, inputActions, sessionId); } catch (error) { setError(error.message); } },
             }, selected ? t('once') : `🎨 ${t('draw')}`),
             h('button', { type: 'button', style: { ...buttonStyle, color: newer ? 'var(--dsw-alias-state-business-primary)' : buttonStyle.color },
               'aria-label': t('updates'), title: t('updates'), 'aria-expanded': updateState.open, onClick: updates.toggle }, newer ? t('updateBadge') : 'ⓘ'),
@@ -525,17 +559,18 @@ window.__ModuleLoader__.load({
           const running = useSession(s => s.running);
           const selectedOptions = useOptions(sessionId);
           const [custom, setCustom] = React.useState(false);
+          const [measured, setMeasured] = React.useState(null);
           if (!input || !active(input.draft)) return null;
           const legacy = /^\/image(?:\s|$)/.test(input.draft);
           const options = legacy && catalog.status === 'ready' ? catalog.defaults : selectedOptions;
-          const choose = (key, value) => { arm(input, inputActions); select(sessionId, { ...options, [key]: value }); };
+          const choose = (key, value) => { arm(input, inputActions, sessionId); select(sessionId, { ...options, [key]: value }); };
           let resolved, sizeError;
           if (options) {
             try { resolved = sizing.resolve({ ...options, prompt: input.draft.replace(/^\/(?:image|draw)\s*/, '') }); }
             catch (error) { sizeError = error.message; }
           }
           const chooseSize = value => {
-            arm(input, inputActions);
+            arm(input, inputActions, sessionId);
             setCustom(value === 'custom');
             select(sessionId, { ...options, sizeMode: value === 'prompt' ? 'prompt' : 'manual', size: ['prompt', 'custom'].includes(value) ? options.size : value });
           };
@@ -546,14 +581,35 @@ window.__ModuleLoader__.load({
               !values.includes(options[key]) && h('option', { value: options[key] ?? '', disabled: true }, t('chooseRequired')),
               values.map(value => h('option', { key: value, value, title: key === 'model' ? t(value) : undefined }, label(value)))));
           const images = ctx.conversation.resolveDraftAttachments(input.attachmentIds).filter(item => item.kind === 'image');
-          const removeReferences = () => {
-            for (const image of images) { inputActions.removeAttachment(image.id); ctx.conversation.releaseDraftAttachment(image.id); }
+          const first = images[0];
+          const dimensions = first && measured?.id === first.id ? measured : first;
+          let originalSize;
+          if (options && dimensions?.width && dimensions?.height) {
+            // Never silently round an unsupported source size or switch models.
+            try { originalSize = sizing.validate(`${dimensions.width}x${dimensions.height}`, options.model); } catch {}
+          }
+          const removeReference = image => {
+            inputActions.removeAttachment(image.id);
+            ctx.conversation.releaseDraftAttachment(image.id);
           };
+          const locked = running || !editable(input);
+          const row = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 8 };
+          const ratios = [['1:1','1024x1024'], ['3:2','1536x1024'], ['2:3','1024x1536'], ['4:3','1152x864'], ['3:4','864x1152'], ['16:9','1536x864'], ['9:16','864x1536']];
+          const ideas = images.length ? ['background', 'cleanup', 'restyle', ...(images.length > 1 ? ['fusion'] : [])] : ['poster', 'photo', 'illustration'];
           return h('div', { role: 'region', 'aria-label': t('once'), style: { boxSizing: 'border-box', width: 'calc(100% - 32px)', maxWidth: 'var(--dsh-composer-card-max-width, 760px)', margin: '8px auto 0', padding: '10px 12px', border: '1px solid var(--dsw-alias-border-l3)', borderRadius: 12, color: 'var(--dsw-alias-label-secondary)', fontSize: 12 } },
             h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
               h('strong', null, images.length ? t('references', { count: images.length }) : t('newImage')),
-              images.length > 0 && h('button', { type: 'button', style: buttonStyle, disabled: running || !editable(input), onClick: removeReferences }, t('clear')),
-              h('button', { type: 'button', style: buttonStyle, disabled: !editable(input), onClick: () => cancel(input, inputActions) }, t('cancel'))),
+              images.length > 0 && h('button', { type: 'button', style: buttonStyle, disabled: locked, onClick: () => images.forEach(removeReference) }, t('clear')),
+              h('button', { type: 'button', style: buttonStyle, disabled: !editable(input), onClick: () => cancel(input, inputActions, sessionId) }, t('cancel'))),
+            images.length > 0 && h('div', { style: row }, images.map((image, i) =>
+              h('button', { type: 'button', key: image.id, disabled: locked, onClick: () => removeReference(image),
+                title: image.file?.name, 'aria-label': t('removeRef', { index: i + 1 }), style: { ...buttonStyle, display: 'flex', alignItems: 'center', gap: 5 } },
+                image.previewUrl && h('img', { src: image.previewUrl, alt: '', width: 28, height: 28, style: { borderRadius: 6, objectFit: 'contain' },
+                  onLoad: i === 0 ? event => setMeasured({ id: image.id, width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight }) : undefined }),
+                t('refNumber', { index: i + 1 }), ' ×'))),
+            h('div', { style: row }, t(images.length ? 'quickEdit' : 'inspiration'), ideas.map(key =>
+              h('button', { type: 'button', key, style: buttonStyle, disabled: locked, title: t(key + 'Prompt'),
+                onClick: () => arm(input, inputActions, sessionId, t(key + 'Prompt')) }, t(key)))),
             options ? h(React.Fragment, null,
               legacy && h('div', { style: { marginTop: 8 } }, t('legacy')),
               !valid(options) && h('div', { role: 'alert', style: { marginTop: 8 } }, t('recoverIncomplete')),
@@ -565,6 +621,17 @@ window.__ModuleLoader__.load({
                     h('option', { value: 'prompt' }, t('followPrompt')),
                     availableSizes.map(size => h('option', { key: size, value: size }, size.replace('x', ' × '))),
                     h('option', { value: 'custom' }, t('custom'))))),
+              h('div', { role: 'group', 'aria-label': t('ratios'), style: row }, t('ratios'),
+                originalSize && h('button', { type: 'button', style: buttonStyle, disabled: locked, onClick: () => chooseSize(originalSize),
+                  'aria-pressed': options.sizeMode === 'manual' && resolved?.size === originalSize }, t('originalSize'), ' ', originalSize.replace('x', ' × ')),
+                ratios.filter(([, size]) => availableSizes.includes(size)).map(([label, size]) => {
+                  const [w, hgt] = size.split('x').map(Number);
+                  const selected = sizeValue === size;
+                  return h('button', { key: size, type: 'button', disabled: locked, 'aria-pressed': selected, title: size.replace('x', ' × '),
+                    style: { ...buttonStyle, display: 'inline-flex', gap: 5, alignItems: 'center', ...(selected ? { borderColor: 'currentColor', fontWeight: 600 } : {}) },
+                    onClick: () => chooseSize(size) },
+                    h('span', { 'aria-hidden': true, style: { width: 14 * w / Math.max(w, hgt), height: 14 * hgt / Math.max(w, hgt), border: '1px solid currentColor', borderRadius: 2 } }), label);
+                })),
               sizeValue === 'custom' && h('input', { 'aria-label': t('dimensions'), placeholder: t('dimensions'), value: options.size, maxLength: 30,
                 disabled: running || !editable(input), style: { ...buttonStyle, marginTop: 8, width: 190 }, onChange: event => choose('size', event.target.value) }),
               h('div', { role: sizeError ? 'alert' : 'status', style: { marginTop: 8 } }, sizeError || `${t('actualSize')}：${resolved.size.replace('x', ' × ')} · ${t(options.sizeMode === 'manual' ? 'manual' : resolved.detected ? 'detected' : 'fallback')}`),
@@ -586,21 +653,24 @@ window.__ModuleLoader__.load({
           const [error, setError] = React.useState('');
           const alive = React.useRef(true);
           React.useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-          async function edit(source) {
+          const existing = inputActions && input ? ctx.conversation.resolveDraftAttachments(input.attachmentIds).filter(item => item.kind === 'image') : [];
+          async function edit(source, append = false) {
             if (pending || running || !editable(input)) return;
             const image = source.attachment;
             if (!image) return;
+            if (append && existing.length >= 16) { setError(t('limit')); return; }
             const revision = input.draftRev;
             const previousIds = input.attachmentIds;
             setPending(image.attachmentId); setError('');
             try {
               if (!['image/png', 'image/jpeg', 'image/webp'].includes(image.mediaType)) throw new Error(t('unsupported'));
               const url = await loadImage(image);
-              const response = await fetch(url);
+              const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
               if (!response.ok) throw new Error(t('failed'));
               const blob = await response.blob();
               if (!alive.current) return;
-              const current = latest.current;
+              const shell = composer(sessionId);
+              const current = { running: latest.current.running, input: shell?.snapshot ?? latest.current.input };
               if (current.running || !editable(current.input)) throw new Error(t('unavailable'));
               if (current.input.draftRev !== revision || current.input.attachmentIds !== previousIds) throw new Error(t('changed'));
               if (/^\//.test(current.input.draft) && !active(current.input.draft)) throw new Error(t('otherCommand'));
@@ -611,19 +681,23 @@ window.__ModuleLoader__.load({
                 throw new Error(t('unavailable'));
               }
               // Only replace image references; keep unrelated files and all draft text.
-              for (const old of ctx.conversation.resolveDraftAttachments(previousIds).filter(item => item.kind === 'image')) {
+              for (const old of append ? [] : existing) {
                 inputActions.removeAttachment(old.id); ctx.conversation.releaseDraftAttachment(old.id);
               }
-              arm(current.input, inputActions);
+              if (/^\/draw(?:\s|$)/.test(current.input.draft)) shell?.focus();
+              else arm(current.input, inputActions, sessionId);
             } catch (error) { if (alive.current) setError(error.message || t('failed')); }
             finally { if (alive.current) setPending(null); }
           }
           if (compact || thumbnail || !inputActions) return renderFactorySlot('conversation.images.content', { images, loadImage, align, compact, thumbnail });
           return h('div', null,
-            h('div', { style: { display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: align === 'right' ? 'flex-end' : 'flex-start' } }, images.map(image =>
+            h('div', { style: { display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: ['right', 'end'].includes(align) ? 'flex-end' : 'flex-start' } }, images.map(image =>
               h('div', { key: image.attachment?.attachmentId || image.preview?.url, style: { maxWidth: '100%', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 7 } },
                 renderFactorySlot('conversation.images.content', { images: [image], loadImage, align }),
-                image.attachment && h('button', { type: 'button', style: buttonStyle, title: t('editTip'), disabled: running || !editable(input) || pending !== null, onClick: () => edit(image) }, pending === image.attachment.attachmentId ? t('loading') : t('edit'))))),
+                image.attachment && h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 6 } },
+                  h('button', { type: 'button', style: buttonStyle, title: t('editTip'), disabled: running || !editable(input) || pending !== null, onClick: () => edit(image) },
+                    pending === image.attachment.attachmentId ? t('loading') : t(existing.length ? 'replaceRefs' : 'edit')),
+                  existing.length > 0 && h('button', { type: 'button', style: buttonStyle, title: t('appendTip'), disabled: running || !editable(input) || pending !== null, onClick: () => edit(image, true) }, t('append')))))),
             error && h('div', { role: 'alert', style: { fontSize: 12, marginTop: 6 } }, error));
         }
         // 0.2.2's generic tool card flattens unknown blocks to JSON. Register a
@@ -758,7 +832,7 @@ window.__ModuleLoader__.load({
           const imageView = (image, info, caption) => h('div', { style: { flex: '1 1 260px', minWidth: 0, maxWidth: '100%' } },
             h('strong', { style: { fontSize: 12 } }, caption),
             h(ImageParameters, { details: info, image }),
-            h(EditableImages, { ...props, images: [image], align: 'left', compact: false, thumbnail: false }));
+            h(EditableImages, { ...props, images: [image], align: 'start', compact: false, thumbnail: false }));
           return h('section', { 'aria-label': t('once'), 'aria-busy': pending, style: { margin: '12px 0', padding: 14, border: '1px solid var(--dsw-alias-border-l3)', borderRadius: 14, maxWidth: '100%', boxSizing: 'border-box' } },
             h('div', { role: state.status === 'failed' ? 'alert' : 'status', style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
               h('strong', null, t(status)), own && h('span', { style: { fontSize: 12 } }, label(own)),

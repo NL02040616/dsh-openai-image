@@ -65,7 +65,7 @@ export function validatePackage(bytes, version, dshVersion, patch) {
     || ['preinstall', 'install', 'postinstall', 'prepare'].some(key => metadata.scripts?.[key])
     || !files.get('cordis.patch.yml')?.equals(patch)
     || !files.has('index.js') || !files.has('client.js')) throw new Error('invalid-package');
-  for (const name of ['dsh-llm', 'dsh-credentials', 'dsh-tools', 'dsh-session']) {
+  for (const name of ['dsh-llm', 'dsh-credentials', 'dsh-tools', 'dsh-session-store']) {
     if (metadata.peerDependencies?.['@deepseek-ai/' + name] !== dshVersion) throw new Error('incompatible-package');
   }
   return files;

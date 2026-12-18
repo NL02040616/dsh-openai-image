@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { mkdtemp, readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import { createImageHistory } from '../image-history.js';
 
 if (!process.versions.electron) {
   const executable = process.env.DSH_TEST_EXECUTABLE || 'D:/Program Files/dsh/DeepSeek Harness.exe';
@@ -28,6 +29,10 @@ registerHooks({ resolve(name, context, next) {
 } });
 const pluginRoot = process.env.IMAGE_PLUGIN_ROOT ? pathToFileURL(process.env.IMAGE_PLUGIN_ROOT + '/') : new URL('../', import.meta.url);
 const plugin = await import(new URL('index.js', pluginRoot));
+const { evaluatePluginCompatibility, getDshRuntimeVersion } = await import('@deepseek-ai/dsh-app-boot');
+const manifest = JSON.parse(await readFile(new URL('package.json', pluginRoot)));
+assert.equal(evaluatePluginCompatibility(manifest), undefined, 'DSH should accept the package without exemptions');
+console.log('PASS DSH compatibility:', getDshRuntimeVersion(), manifest.version);
 const { MODELS, PROVIDER, textChunks } = await import(new URL('core.js', pluginRoot));
 const { Context } = await import('@deepseek-ai/cordis');
 const { LlmRuntime, LlmAdapter, createUserMessage } = await import('@deepseek-ai/dsh-llm');
@@ -43,7 +48,7 @@ globalThis.fetch = async (url, init) => {
     assert.deepEqual(init.headers, { accept: 'application/json' });
     assert.equal(init.body, undefined);
     return Response.json({ schema: 1, package: 'dsh-openai-image', version: '1.99.0', publishedAt: '2026-11-10',
-      sha256: 'a'.repeat(64), dshVersions: ['0.2.2-rc.1'], notes: { zh: ['隔离测试'], en: ['Isolated test'] } });
+      sha256: 'a'.repeat(64), dshVersions: ['0.3.0-rc.4'], notes: { zh: ['隔离测试'], en: ['Isolated test'] } });
   }
   assert.match(url, /^https:\/\/api\.openai\.com\/v1\/images\/(?:generations|edits)$/);
   calls.push({ url, body: JSON.parse(init.body) });
@@ -52,7 +57,8 @@ globalThis.fetch = async (url, init) => {
 };
 const load = async (mod, config) => { const fiber = ctx.plugin(mod.default ?? mod, config); fibers.push(fiber); await fiber.await(); };
 try {
-  for (const name of ['dsh-session', 'dsh-session-projection', 'dsh-agent', 'dsh-system-prompt', 'dsh-tools', 'dsh-tool-executor-native', 'dsh-agent-loop', 'dsh-commands']) {
+  await load(await import('@deepseek-ai/dsh-session-data-persisted'));
+  for (const name of ['dsh-session-store', 'dsh-session-projection', 'dsh-agent', 'dsh-system-prompt', 'dsh-tools', 'dsh-tool-registry-native', 'dsh-agent-loop', 'dsh-commands']) {
     await load(await import('@deepseek-ai/' + name));
   }
   await load(LlmRuntime);
@@ -82,7 +88,7 @@ try {
     const updateResult = await updateResponse.json();
     assert.equal(updateResponse.headers.get('cache-control'), 'no-store');
     assert.equal(updateResult.currentVersion, JSON.parse(await readFile(new URL('package.json', pluginRoot), 'utf8')).version);
-    assert.equal(updateResult.dshVersion, '0.2.2-rc.1');
+    assert.equal(updateResult.dshVersion, '0.3.0-rc.4');
     assert.equal(updateResult.compatibility, 'compatible');
     assert.equal(updateResult.status, 'available');
     await updateRoute.fetch(updateRequest);
@@ -132,6 +138,13 @@ try {
     assert.equal(calls[1].body.quality, 'low');
     assert.equal(calls[1].body.size, '1536x864');
     assert.deepEqual(calls[1].body.images, [{ image_url: 'data:image/png;base64,' + png.toString('base64') }]);
+    const history = createImageHistory();
+    const event = agent.session.log.findLast(item => item.type === 'tool/result');
+    assert.ok(history.definition.match['tool/result'](event), 'native result must reach the gallery');
+    const state = history.definition.start({}, { event });
+    assert.equal(state.status, 'succeeded');
+    assert.equal(history.images(state.block).length, 1);
+    assert.equal(history.info(state.block, state.meta).referenceIds.length, 1);
     assert.deepEqual(agent.session.deriveMessages().slice(0, beforeEdit.length), beforeEdit, 'no history rewritten or removed');
     assert.equal(agent.model.current().provider, 'chat-fixture');
     for (const model of MODELS) {

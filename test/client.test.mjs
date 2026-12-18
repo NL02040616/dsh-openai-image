@@ -46,7 +46,7 @@ function fixture(saved = new Map()) {
     inputTriggers: { registerSource: value => { source = value; return () => {}; } },
     remote: { commands: { execute: async (id, line, attachments) => { calls.push({ id, request: commandRequest(line.slice(7), config), attachments }); return { ok: true, value: { result: { kind: 'success' } } }; } } },
   };
-  ctx.root = { plugin(plugin) {
+  ctx[Symbol.for('cordis.root')] = { plugin(plugin) {
     const own = [], fiber = { dispose: () => own.forEach(fn => fn?.()) };
     const rootScope = { ...ctx, fiber, effect: callback => own.push(callback()) };
     plugin.apply(rootScope); rootDisposers.push(fiber.dispose); return fiber;
@@ -388,4 +388,81 @@ test('incomplete legacy parameters restore as explicit blanks and cannot send us
   assert.equal(recovered.quality, ''); assert.equal(recovered.size, '');
   const reload = fixture(f.saved); await reload.finish();
   assert.equal((await reload.source.matchClaim({ sessionId: 'one' }, '/draw').submit('legacy')).kind, 'error');
+});
+
+test('aspect buttons send exact pixels, follow prompt resets them and Mini hides unsupported ratios', async () => {
+  const f = fixture(); await f.finish();
+  const ratio = value => f.all(f.render()).find(n => n.type === 'button' && n.children.includes(value));
+  const claim = f.source.matchClaim({ sessionId: 'one' }, '/draw');
+  ratio('9:16').props.onClick();
+  assert.equal(ratio('9:16').props['aria-pressed'], true);
+  assert.equal(f.calls.length, 0);
+  await claim.submit('1:1 square');
+  assert.equal(f.calls[0].request.size, '864x1536');
+  f.control('size').props.onChange({ target: { value: 'prompt' } });
+  await claim.submit('1:1 square');
+  assert.equal(f.calls[1].request.size, '1024x1024');
+  f.control('model').props.onChange({ target: { value: 'gpt-image-1-mini' } });
+  assert.equal(ratio('9:16'), undefined);
+  assert.ok(ratio('3:2'));
+});
+
+test('prompt shortcuts and cancellation preserve text, inline references and DSH 0.3 quote offsets', async () => {
+  const f = fixture(); await f.finish();
+  let quotes = [{ offset: 8, length: 2, text: 'la' }], focused = 0;
+  f.ctx.sessions = { binding: () => ({ ctx: {} }) };
+  f.ctx.conversation.input = { for: () => ({ draftSnapshot: { quotes }, focus: () => focused++ }) };
+  const set = f.props.inputActions.setDraft;
+  f.props.inputActions.setDraft = draft => { quotes = draft.quotes; set(draft); };
+  f.input.occurrences = [{ offset: 11, length: 2 }];
+  const click = label => f.all(f.render()).find(n => n.type === 'button' && n.children.includes(label)).props.onClick();
+  click('poster');
+  assert.equal(f.input.draft, '/draw a landscape\nposterPrompt');
+  assert.equal(quotes[0].offset, 8);
+  click('cancel');
+  assert.equal(f.input.draft, 'a landscape\nposterPrompt');
+  assert.equal(quotes[0].offset, 2);
+  assert.equal(f.input.occurrences[0].offset, 5);
+  assert.equal(focused, 2);
+  assert.equal(f.calls.length, 0);
+});
+
+test('append keeps the reference order, single removal preserves files, replace is explicit', async () => {
+  const f = fixture(); await f.finish();
+  f.drafts.set('file', { id: 'file', kind: 'file' });
+  f.drafts.set('first', { id: 'first', kind: 'image' });
+  f.input.attachmentIds = ['file', 'first'];
+  const view = f.registrations.get('conversation.chat.message.images').component;
+  const props = { ...f.props, images: [{ attachment: { attachmentId: 'second', mediaType: 'image/png' } }],
+    loadImage: async () => 'fixture-image:second', renderFactorySlot: () => null };
+  const act = key => f.all(f.renderComponent(view, props, true)).find(n => n.children.includes(key)).props.onClick();
+  await act('append');
+  assert.deepEqual(f.input.attachmentIds, ['file', 'first', 'draft-2']);
+  assert.ok(f.all(f.renderComponent(f.registrations.get('openai-image-references').component, f.props, true)).some(n => n.children.includes('fusion')));
+  f.control('removeRef{"index":1}').props.onClick();
+  assert.deepEqual(f.input.attachmentIds, ['file', 'draft-2']);
+  assert.equal(f.drafts.has('first'), false);
+  f.drafts.set('unused', { id: 'unused', kind: 'file' });
+  await act('replaceRefs');
+  assert.deepEqual(f.input.attachmentIds, ['file', 'draft-3']);
+  assert.equal(f.drafts.has('draft-2'), false);
+  assert.equal(f.calls.length, 0);
+});
+
+test('matching image 1 is opt-in, uses exact dimensions and never silently resizes', async () => {
+  const f = fixture(); await f.finish();
+  const first = { id: 'a', kind: 'image', width: 1280, height: 960 };
+  f.drafts.set(first.id, first);
+  f.input.attachmentIds = [first.id];
+  const match = () => f.all(f.render()).find(n => n.children.includes('originalSize'));
+  assert.equal(f.control('size').props.value, 'prompt');
+  match().props.onClick();
+  assert.equal(f.control('dimensions').props.value, '1280x960');
+  assert.equal(match().props['aria-pressed'], true);
+  first.width = 1279;
+  assert.equal(match(), undefined);
+  first.width = 1280;
+  f.control('model').props.onChange({ target: { value: 'gpt-image-1-mini' } });
+  assert.equal(match(), undefined);
+  assert.equal(f.calls.length, 0);
 });

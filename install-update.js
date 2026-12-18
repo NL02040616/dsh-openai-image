@@ -109,7 +109,8 @@ export async function runUpdate({ manager, currentVersion, release, prepare, pub
 }
 
 export function installUpdateRoute(ctx, { currentVersion, dshVersion, config, updates }) {
-  const runtime = updateRuntime(ctx.root);
+  const root = ctx[Symbol.for('cordis.root')];
+  const runtime = updateRuntime(root);
   runtime.loadedVersion = currentVersion;
   ctx.effect(() => () => { if (runtime.loadedVersion === currentVersion) runtime.loadedVersion = null; });
   ctx.inject(['connection', 'pluginManager', 'profileContext'], scope => {
@@ -124,7 +125,7 @@ export function installUpdateRoute(ctx, { currentVersion, dshVersion, config, up
         if (runtime.busy) return json({ error: 'update-running' }, 409);
         if (runtime.state?.phase === 'restart-required' || runtime.state?.restartRequired) return json({ error: 'restart-required' }, 409);
         if (runtime.activeImages) return json({ error: 'images-running' }, 409);
-        if (dshVersion !== '0.2.2-rc.1' || !ctx.root.get('pluginManager') || !ctx.root.get('connection')) return json({ error: 'unsupported-runtime' }, 409);
+        if (dshVersion !== '0.3.0-rc.4' || !root.get('pluginManager') || !root.get('connection')) return json({ error: 'unsupported-runtime' }, 409);
         // Lock synchronously before any await, including the fresh manifest GET.
         runtime.busy = true;
         try {
@@ -141,7 +142,7 @@ export function installUpdateRoute(ctx, { currentVersion, dshVersion, config, up
           if (runtime.helper) await runtime.helper.dispose();
           const directory = fileURLToPath(new URL('.', import.meta.url));
           runtime.state = { phase: 'preparing', from: currentVersion, to: release.version };
-          runtime.helper = ctx.root.plugin({ name: 'openai-image-update-job', inject: ['pluginManager', 'connection'], apply(jobCtx) {
+          runtime.helper = root.plugin({ name: 'openai-image-update-job', inject: ['pluginManager', 'connection'], apply(jobCtx) {
             const controller = new AbortController();
             let timer;
             jobCtx.effect(() => () => { controller.abort(); clearTimeout(timer); });

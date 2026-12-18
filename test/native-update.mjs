@@ -54,9 +54,9 @@ export const Config = z.object({apiKeyEnv:z.string(),defaultModel:z.string(),qua
 export function apply(ctx, config) {
   const currentVersion = JSON.parse(readFileSync(new URL('./package.json',import.meta.url),'utf8')).version;
   globalThis.__updateFixtureLoads.push({...config, version:currentVersion});
-  installUpdateRoute(ctx, {currentVersion,dshVersion:'0.2.2-rc.1',config,
-    updates:createUpdateChecker({currentVersion,dshVersion:'0.2.2-rc.1',fetchImpl:createUpdateFetch(config)})});
-  globalThis.__updateFixtureRuntime = updateRuntime(ctx.root);
+  installUpdateRoute(ctx, {currentVersion,dshVersion:'0.3.0-rc.4',config,
+    updates:createUpdateChecker({currentVersion,dshVersion:'0.3.0-rc.4',fetchImpl:createUpdateFetch(config)})});
+  globalThis.__updateFixtureRuntime = updateRuntime(ctx[Symbol.for('cordis.root')]);
   ctx.effect(() => () => {globalThis.__updateFixtureUnloads++;});
 }
 `));
@@ -80,7 +80,7 @@ globalThis.fetch = async (url, init) => {
   fetched.push(url);
   assert.equal(init.method, 'GET'); assert.equal(init.headers.authorization, undefined);
   if (url.endsWith('/latest.json')) return Response.json({ schema: 1, package: name, version: '1.99.0', publishedAt: '2026-11-10', sha256: digest(target),
-    dshVersions: ['0.2.2-rc.1'], notes: { zh: ['隔离验证'], en: ['Isolated test'] } });
+    dshVersions: ['0.3.0-rc.4'], notes: { zh: ['隔离验证'], en: ['Isolated test'] } });
   assert.ok(url.endsWith('/dsh-openai-image-1.99.0.tgz'));
   return new Response(target);
 };
@@ -88,7 +88,7 @@ const { boot, loadProfileDirectory, readProfilePatches, createRuntimeResolution,
 const { default: Timer } = await import('@deepseek-ai/cordis-plugin-timer');
 const { default: Hmr } = await import('@deepseek-ai/dsh-hmr');
 const managerModule = await import('@deepseek-ai/dsh-plugin-manager');
-const profile = { ...loadProfileDirectory('dsh', dir, installAnchor), home, installAnchor, startedBundles: [name], overlays: [],
+const profile = { ...loadProfileDirectory('dsh', dir, installAnchor), home, installAnchor, startedBundles: [name], overlayPaths: [],
   packageManager: { command: process.execPath, args: [pnpm], env: { ELECTRON_RUN_AS_NODE: '1' } } };
 const resolution = await createRuntimeResolution({ installAnchor, profile, home });
 const routes = new Map();
