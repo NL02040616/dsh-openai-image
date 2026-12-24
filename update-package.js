@@ -4,6 +4,7 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { lstat, readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { supportsDsh } from './compatibility.js';
 
 export const MAX_PACKAGE = 2 * 1024 * 1024;
 const MAX_CONTENT = 8 * 1024 * 1024;
@@ -65,9 +66,7 @@ export function validatePackage(bytes, version, dshVersion, patch) {
     || ['preinstall', 'install', 'postinstall', 'prepare'].some(key => metadata.scripts?.[key])
     || !files.get('cordis.patch.yml')?.equals(patch)
     || !files.has('index.js') || !files.has('client.js')) throw new Error('invalid-package');
-  for (const name of ['dsh-llm', 'dsh-credentials', 'dsh-tools', 'dsh-session-store']) {
-    if (metadata.peerDependencies?.['@deepseek-ai/' + name] !== dshVersion) throw new Error('incompatible-package');
-  }
+  if (!supportsDsh(metadata, dshVersion)) throw new Error('incompatible-package');
   return files;
 }
 

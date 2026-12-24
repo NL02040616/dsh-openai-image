@@ -12,6 +12,7 @@ import { createImageFetch } from './transport.js';
 import { REQUEST_RECORD, requestSnapshot } from './recovery.js';
 import { createUpdateChecker, createUpdateFetch } from './updates.js';
 import { installUpdateRoute } from './install-update.js';
+import { checkHostServices } from './compatibility.js';
 
 export const name = 'openai-image';
 export const inject = ['llm', 'credentials', 'attachments', 'tools'];
@@ -35,13 +36,14 @@ export const Config = z.object({
 });
 
 export function apply(ctx, config) {
+  checkHostServices(ctx);
   installOneShot(ctx, config);
   const lifetime = new AbortController();
-  const currentVersion = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
+  const manifest = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
   let dshVersion = null;
   try { dshVersion = JSON.parse(readFileSync(createRequire(import.meta.url).resolve('@deepseek-ai/dsh-llm/package.json'), 'utf8')).version; } catch {}
-  const updates = createUpdateChecker({ currentVersion, dshVersion, fetchImpl: createUpdateFetch(config), signal: lifetime.signal });
-  const updater = installUpdateRoute(ctx, { currentVersion, dshVersion, config, updates });
+  const updates = createUpdateChecker({ currentVersion: manifest.version, dshVersion, fetchImpl: createUpdateFetch(config), signal: lifetime.signal });
+  const updater = installUpdateRoute(ctx, { manifest, dshVersion, config, updates });
   ctx.inject(['connection'], scope => {
     // Publish only the non-secret choices. Never expose the full plugin config.
     // Connection's exact /api routes enforce authenticated owner access on both

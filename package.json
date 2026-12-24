@@ -1,6 +1,6 @@
 {
   "name": "dsh-openai-image",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "private": true,
   "type": "module",
   "description": "Image creation with recoverable requests, ordered references, retry actions, status cards and version comparison in DSH conversations.",
@@ -10,10 +10,10 @@
   "bugs": { "url": "https://github.com/NL02040616/dsh-openai-image/issues" },
   "peerDependencies": {
     "@deepseek-ai/schemastery": "~3.20.1",
-    "@deepseek-ai/dsh-llm": "0.3.0-rc.4",
-    "@deepseek-ai/dsh-credentials": "0.3.0-rc.4",
-    "@deepseek-ai/dsh-tools": "0.3.0-rc.4",
-    "@deepseek-ai/dsh-session-store": "0.3.0-rc.4"
+    "@deepseek-ai/dsh-llm": ">=0.3.0-rc.4 <=0.3.0",
+    "@deepseek-ai/dsh-credentials": ">=0.3.0-rc.4 <=0.3.0",
+    "@deepseek-ai/dsh-tools": ">=0.3.0-rc.4 <=0.3.0",
+    "@deepseek-ai/dsh-session-store": ">=0.3.0-rc.4 <=0.3.0"
   },
   "exports": {
     ".": "./index.js",
@@ -21,8 +21,8 @@
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
-  "files": ["index.js", "core.js", "sizing.js", "one-shot.js", "recovery.js", "updates.js", "install-update.js", "update-package.js", "client.js", "transport.js", "windows-request.ps1", "cordis.patch.yml", "locale/*.json", "icon.svg", "README.md", "LICENSE"],
-  "scripts": { "test": "node --test test/*.test.mjs", "build:client": "node scripts/build-client.mjs", "check:client": "node scripts/build-client.mjs --check" },
+  "files": ["index.js", "core.js", "sizing.js", "one-shot.js", "recovery.js", "compatibility.js", "updates.js", "install-update.js", "update-package.js", "client.js", "transport.js", "windows-request.ps1", "cordis.patch.yml", "locale/*.json", "icon.svg", "README.md", "LICENSE"],
+  "scripts": { "test": "node --test test/*.test.mjs", "build:client": "node scripts/build-client.mjs", "check:client": "node scripts/build-client.mjs --check", "pack:release": "node scripts/build-client.mjs --check && node scripts/package-release.mjs", "check:release": "node scripts/build-client.mjs --check && node scripts/package-release.mjs --check" },
   "dsh": {
     "bundle": { "patch": "./cordis.patch.yml" },
     "client": {

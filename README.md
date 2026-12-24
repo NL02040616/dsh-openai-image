@@ -2,17 +2,22 @@
 
 在 DeepSeek Harness 的普通对话中点击 **画图** 即可生成图片，保留当前聊天模型。参考图清晰可见，每张图片下方都可点击 **继续修改**。
 
-## 1.9.0 · DSH Windows 0.3.0-rc.4
+## 1.9.1 · DSH Windows 0.3.0
 
-在 **插件 → 添加插件 → 安装第三方插件** 中粘贴以下地址：
+在 **插件 → 添加插件 → 安装第三方插件** 中粘贴以下 Gitee 地址即可安装。
 
 ```text
-https://gitee.com/un-important/dsh-openai-image/raw/main/dsh-openai-image-1.9.0.tgz
+https://gitee.com/un-important/dsh-openai-image/raw/main/dsh-openai-image-1.9.1.tgz
 ```
 
-也可使用 [GitHub 备用直链](https://raw.githubusercontent.com/NL02040616/dsh-openai-image/main/dsh-openai-image-1.9.0.tgz) 或导入 [本地安装包](./dsh-openai-image-1.9.0.tgz)。若旧版已因不兼容停用，请从插件管理器安装本版。若提示同名冲突，先卸载旧副本再安装。完成后完整退出并重开 DSH。无需解压或忽略版本警告。
+也可以使用 [GitHub 备用直链](https://raw.githubusercontent.com/NL02040616/dsh-openai-image/main/dsh-openai-image-1.9.1.tgz) 或导入 [本地安装包](./dsh-openai-image-1.9.1.tgz)。安装后完整退出并重新打开 DSH，在插件详情里确认 **v1.9.1** 和 **1 运行中**。如果从本地安装，请保留安装来源文件。
 
-仍在使用 DSH 0.2.2-rc.1 的用户请保留 [插件 1.8.0](https://gitee.com/un-important/dsh-openai-image/raw/main/dsh-openai-image-1.8.0.tgz)。
+- 本版在 **0.3.0-rc.5** 上验证。安装范围从 **0.3.0-rc.4** 到 **0.3.0 正式版**，覆盖中间的候选版。在这个范围内，DSH 更新后会按版本范围检查插件。未来候选版的实际接口仍可能变化，启动时会检查生图所需的服务。
+- **0.3.1 和 0.4.0** 等新版本需要另行验证。请勿忽略不兼容警告。
+- 旧版 [1.9.0](https://gitee.com/un-important/dsh-openai-image/raw/main/dsh-openai-image-1.9.0.tgz) 限定 DSH 0.3.0-rc.4，旧版更新器也只接受精确版本。首次迁移请在 DSH 插件管理器中安装 1.9.1。若提示同名冲突，先保留原有设置再替换旧副本。
+- 使用 DSH 0.2.2-rc.1 时请保留 [插件 1.8.0](https://gitee.com/un-important/dsh-openai-image/raw/main/dsh-openai-image-1.8.0.tgz)。
+
+### 生成和修改图片
 
 - **从文字开始**。点击画图，选择海报设计、写实摄影或绘本插画，补充主题。用比例按钮选择横图、方图或竖图，也可在尺寸菜单恢复跟随描述。
 - **从图片开始**。上传图片或点击历史图片下的继续修改。换背景、去杂物和换风格会把可编辑的提示词追加到输入框。想保持分辨率时，点击沿用图1尺寸。只有模型支持原始像素尺寸时才显示此按钮。

@@ -14,7 +14,8 @@ export function createUpdateClient({ currentVersion, fetcher, storage, now = Dat
     if (result.status === 'error') return true;
     const release = result.release, file = `dsh-openai-image-${release?.version}.tgz`;
     return /^\d+\.\d+\.\d+$/.test(release?.version) && ['compatible', 'incompatible', 'unknown'].includes(result.compatibility)
-      && Array.isArray(release.dshVersions) && ['zh', 'en'].every(lang => Array.isArray(release.notes?.[lang]) && release.notes[lang].every(line => typeof line === 'string'))
+      && Array.isArray(release.dshVersions) && (release.dshRange === undefined || typeof release.dshRange === 'string')
+      && ['zh', 'en'].every(lang => Array.isArray(release.notes?.[lang]) && release.notes[lang].every(line => typeof line === 'string'))
       && release.links?.gitee === `https://gitee.com/un-important/dsh-openai-image/raw/main/${file}`
       && release.links?.github === `https://raw.githubusercontent.com/NL02040616/dsh-openai-image/main/${file}`;
   };

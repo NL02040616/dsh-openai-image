@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { backupPackage, validatePackage, digest, MAX_PACKAGE } from './update-package.js';
+import { supportsDsh } from './compatibility.js';
 import { createUpdateFetch } from './updates.js';
 
 const NAME = 'dsh-openai-image';
@@ -108,7 +109,8 @@ export async function runUpdate({ manager, currentVersion, release, prepare, pub
   }
 }
 
-export function installUpdateRoute(ctx, { currentVersion, dshVersion, config, updates }) {
+export function installUpdateRoute(ctx, { manifest, dshVersion, config, updates }) {
+  const currentVersion = manifest.version;
   const root = ctx[Symbol.for('cordis.root')];
   const runtime = updateRuntime(root);
   runtime.loadedVersion = currentVersion;
@@ -125,7 +127,7 @@ export function installUpdateRoute(ctx, { currentVersion, dshVersion, config, up
         if (runtime.busy) return json({ error: 'update-running' }, 409);
         if (runtime.state?.phase === 'restart-required' || runtime.state?.restartRequired) return json({ error: 'restart-required' }, 409);
         if (runtime.activeImages) return json({ error: 'images-running' }, 409);
-        if (dshVersion !== '0.3.0-rc.4' || !root.get('pluginManager') || !root.get('connection')) return json({ error: 'unsupported-runtime' }, 409);
+        if (!supportsDsh(manifest, dshVersion) || !root.get('pluginManager') || !root.get('connection')) return json({ error: 'unsupported-runtime' }, 409);
         // Lock synchronously before any await, including the fresh manifest GET.
         runtime.busy = true;
         try {

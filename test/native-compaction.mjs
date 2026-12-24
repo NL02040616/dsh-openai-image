@@ -30,9 +30,16 @@ registerHooks({ resolve(name, context, next) {
 const pluginRoot = process.env.IMAGE_PLUGIN_ROOT ? pathToFileURL(process.env.IMAGE_PLUGIN_ROOT + '/') : new URL('../', import.meta.url);
 const plugin = await import(new URL('index.js', pluginRoot));
 const { evaluatePluginCompatibility, getDshRuntimeVersion } = await import('@deepseek-ai/dsh-app-boot');
+const dshVersion = getDshRuntimeVersion();
 const manifest = JSON.parse(await readFile(new URL('package.json', pluginRoot)));
 assert.equal(evaluatePluginCompatibility(manifest), undefined, 'DSH should accept the package without exemptions');
-console.log('PASS DSH compatibility:', getDshRuntimeVersion(), manifest.version);
+const { supportsDsh } = await import(new URL('compatibility.js', pluginRoot));
+for (const version of ['0.3.0-rc.3', '0.3.0-rc.4', '0.3.0-rc.5', '0.3.0-rc.6', '0.3.0-rc.10', '0.3.0', '0.3.1', '0.4.0']) {
+  const accepted = evaluatePluginCompatibility(manifest, {}, version) === undefined;
+  assert.equal(accepted, supportsDsh(manifest, version), 'DSH and update checks disagree for ' + version);
+  console.log('DSH version check:', version, accepted ? 'accepted' : 'rejected');
+}
+console.log('PASS DSH compatibility:', dshVersion, manifest.version);
 const { MODELS, PROVIDER, textChunks } = await import(new URL('core.js', pluginRoot));
 const { Context } = await import('@deepseek-ai/cordis');
 const { LlmRuntime, LlmAdapter, createUserMessage } = await import('@deepseek-ai/dsh-llm');
@@ -48,7 +55,7 @@ globalThis.fetch = async (url, init) => {
     assert.deepEqual(init.headers, { accept: 'application/json' });
     assert.equal(init.body, undefined);
     return Response.json({ schema: 1, package: 'dsh-openai-image', version: '1.99.0', publishedAt: '2026-11-10',
-      sha256: 'a'.repeat(64), dshVersions: ['0.3.0-rc.4'], notes: { zh: ['隔离测试'], en: ['Isolated test'] } });
+      sha256: 'a'.repeat(64), dshVersions: [dshVersion], notes: { zh: ['隔离测试'], en: ['Isolated test'] } });
   }
   assert.match(url, /^https:\/\/api\.openai\.com\/v1\/images\/(?:generations|edits)$/);
   calls.push({ url, body: JSON.parse(init.body) });
@@ -88,7 +95,7 @@ try {
     const updateResult = await updateResponse.json();
     assert.equal(updateResponse.headers.get('cache-control'), 'no-store');
     assert.equal(updateResult.currentVersion, JSON.parse(await readFile(new URL('package.json', pluginRoot), 'utf8')).version);
-    assert.equal(updateResult.dshVersion, '0.3.0-rc.4');
+    assert.equal(updateResult.dshVersion, dshVersion);
     assert.equal(updateResult.compatibility, 'compatible');
     assert.equal(updateResult.status, 'available');
     await updateRoute.fetch(updateRequest);

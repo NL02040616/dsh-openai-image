@@ -1,3 +1,4 @@
+import { matchesDsh } from './compatibility.js';
 import { transportMode, windowsFetch } from './transport.js';
 
 export const UPDATE_SOURCES = [
@@ -29,6 +30,9 @@ export function validateRelease(value) {
     || !/^\d{4}-\d{2}-\d{2}$/.test(value.publishedAt) || !/^[a-f0-9]{64}$/.test(value.sha256)
     || !Array.isArray(value.dshVersions) || !value.dshVersions.length || value.dshVersions.length > 10
     || value.dshVersions.some(v => typeof v !== 'string' || !/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(v))) throw new Error('Invalid release manifest');
+  const { dshRange } = value;
+  if (dshRange !== undefined && (typeof dshRange !== 'string' || dshRange.length > 80
+    || !value.dshVersions.every(version => matchesDsh(dshRange, version)))) throw new Error('Invalid DSH range');
   const notes = {};
   for (const language of ['zh', 'en']) {
     const lines = value.notes?.[language];
@@ -38,7 +42,7 @@ export function validateRelease(value) {
   const file = `dsh-openai-image-${value.version}.tgz`;
   // Construct destinations ourselves; remote metadata cannot supply arbitrary links.
   return { version: value.version, publishedAt: value.publishedAt, sha256: value.sha256,
-    dshVersions: value.dshVersions, notes,
+    dshVersions: value.dshVersions, ...(dshRange ? { dshRange } : {}), notes,
     links: { gitee: `https://gitee.com/un-important/dsh-openai-image/raw/main/${file}`,
       github: `https://raw.githubusercontent.com/NL02040616/dsh-openai-image/main/${file}` } };
 }
@@ -105,7 +109,7 @@ export function createUpdateChecker({ currentVersion, dshVersion, fetchImpl, sig
         });
         return { currentVersion, dshVersion, checkedAt: now(), source: source.name, release,
           status: newerVersion(release.version, currentVersion) ? 'available' : 'current',
-          compatibility: !dshVersion ? 'unknown' : release.dshVersions.includes(dshVersion) ? 'compatible' : 'incompatible' };
+          compatibility: !dshVersion ? 'unknown' : (release.dshVersions.includes(dshVersion) || matchesDsh(release.dshRange, dshVersion)) ? 'compatible' : 'incompatible' };
       } catch { /* An anonymous GET can fall back; never expose proxy or response diagnostics. */ }
     }
     return { currentVersion, dshVersion, checkedAt: now(), status: 'error' };

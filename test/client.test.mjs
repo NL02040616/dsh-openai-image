@@ -133,6 +133,12 @@ test('incompatible release disables installation copying, errors remain in updat
       dshVersions: ['0.3.0'], notes: { zh: ['需要新版'], en: ['Needs a newer DSH'] } }) }) }));
   await check(); assert.ok(JSON.stringify(panel()).includes('incompatibleDsh'));
   assert.equal(f.all(panel()).find(n => n.type === 'button' && n.children.includes('copyGitee')).props.disabled, true);
+  f.setUpdateFetch(async () => ({ ok: true, json: async () => ({ currentVersion: installedVersion, status: 'current', source: 'Gitee', compatibility: 'incompatible',
+    release: validateRelease({ schema: 1, package: 'dsh-openai-image', version: '1.9.0', publishedAt: '2026-12-18', sha256: 'a'.repeat(64),
+      dshVersions: ['0.3.0-rc.4'], notes: { zh: ['旧版'], en: ['Earlier version'] } }) }) }));
+  await check();
+  assert.ok(JSON.stringify(panel()).includes('upToDate'));
+  assert.ok(!JSON.stringify(panel()).includes('incompatibleDsh'), 'older remote release must not mark the current install incompatible');
   f.setUpdateFetch(async () => { throw new Error('offline'); }); await check();
   assert.ok(JSON.stringify(panel()).includes('updateFailed'));
   assert.equal((await f.source.matchClaim({ sessionId: 'one' }, '/draw').submit('cat')).kind, 'success');

@@ -1,22 +1,23 @@
 {
   "schema": 1,
   "package": "dsh-openai-image",
-  "version": "1.9.0",
-  "publishedAt": "2026-12-18",
-  "sha256": "ab3ffa91b9535464d214573c7830eca9254272e8efeeafa14207af651bee6c30",
+  "version": "1.9.1",
+  "publishedAt": "2026-12-24",
+  "sha256": "730aee1ae2deb29f0fe2d91c6217c940a4ac199e11685fa78153460dc282afaf",
   "dshVersions": [
-    "0.3.0-rc.4"
+    "0.3.0-rc.5"
   ],
   "notes": {
     "zh": [
-      "适配 DSH 0.3.0-rc.4 的会话记录、引用和更新接口。",
-      "一键选择画面比例或沿用图1的受支持尺寸。",
-      "追加或替换参考图，按编号移除单张，使用换背景、去杂物、换风格及多图融合提示词。"
+      "支持 DSH 0.3.0-rc.4 至 0.3.0 正式版，已在 0.3.0-rc.5 上验证。",
+      "启动时检查生图服务，安装与更新使用相同的版本范围。",
+      "1.9.0 的旧版更新器只识别精确版本，首次升级请在插件管理器中手动安装。"
     ],
     "en": [
-      "Supports DSH 0.3.0-rc.4 session records, quoted drafts and plugin updates.",
-      "Choose an aspect ratio or match the first image at supported resolutions.",
-      "Append, replace or remove numbered references and customize editable prompts for backgrounds, object removal, restyling and blending."
+      "Supports DSH 0.3.0-rc.4 through 0.3.0 final. Tested on 0.3.0-rc.5.",
+      "Checks required services on startup and uses the same SDK range for installation and updates.",
+      "For the first upgrade from 1.9.0 use the DSH plugin manager. The older updater accepts exact version pins only."
     ]
-  }
+  },
+  "dshRange": ">=0.3.0-rc.4 <=0.3.0"
 }

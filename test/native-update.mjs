@@ -38,6 +38,8 @@ registerHooks({ resolve(spec, context, next) {
   }
   return next(spec, context);
 } });
+const { getDshRuntimeVersion } = await import('@deepseek-ai/dsh-app-boot');
+const dshVersion = getDshRuntimeVersion();
 const pnpm = join(dirname(process.execPath), 'resources/runtime/primary-runtime/dependencies/pnpm/bin/pnpm.cjs');
 await writeFile(join(dir, 'package.json'), JSON.stringify({ name: 'isolated-update-profile', private: true, dsh: { profile: { bundles: [name] } } }));
 await writeFile(join(dir, '.npmrc'), `auto-install-peers=false\nstrict-peer-dependencies=false\nstore-dir=${join(home, 'store').replaceAll('\\', '/')}\nregistry=http://127.0.0.1:9\n`);
@@ -52,10 +54,11 @@ import { installUpdateRoute, updateRuntime } from './install-update.js';
 import { createUpdateChecker, createUpdateFetch } from './updates.js';
 export const Config = z.object({apiKeyEnv:z.string(),defaultModel:z.string(),quality:z.string(),size:z.string(),timeoutMs:z.number(),networkMode:z.string(),proxyUrl:z.string(),proxyUseDefaultCredentials:z.boolean()});
 export function apply(ctx, config) {
-  const currentVersion = JSON.parse(readFileSync(new URL('./package.json',import.meta.url),'utf8')).version;
+  const manifest = JSON.parse(readFileSync(new URL('./package.json',import.meta.url),'utf8'));
+  const currentVersion = manifest.version, dshVersion = ${JSON.stringify(dshVersion)};
   globalThis.__updateFixtureLoads.push({...config, version:currentVersion});
-  installUpdateRoute(ctx, {currentVersion,dshVersion:'0.3.0-rc.4',config,
-    updates:createUpdateChecker({currentVersion,dshVersion:'0.3.0-rc.4',fetchImpl:createUpdateFetch(config)})});
+  installUpdateRoute(ctx, {manifest,dshVersion,config,
+    updates:createUpdateChecker({currentVersion,dshVersion,fetchImpl:createUpdateFetch(config)})});
   globalThis.__updateFixtureRuntime = updateRuntime(ctx[Symbol.for('cordis.root')]);
   ctx.effect(() => () => {globalThis.__updateFixtureUnloads++;});
 }
@@ -80,7 +83,7 @@ globalThis.fetch = async (url, init) => {
   fetched.push(url);
   assert.equal(init.method, 'GET'); assert.equal(init.headers.authorization, undefined);
   if (url.endsWith('/latest.json')) return Response.json({ schema: 1, package: name, version: '1.99.0', publishedAt: '2026-11-10', sha256: digest(target),
-    dshVersions: ['0.3.0-rc.4'], notes: { zh: ['隔离验证'], en: ['Isolated test'] } });
+    dshVersions: [dshVersion], notes: { zh: ['隔离验证'], en: ['Isolated test'] } });
   assert.ok(url.endsWith('/dsh-openai-image-1.99.0.tgz'));
   return new Response(target);
 };

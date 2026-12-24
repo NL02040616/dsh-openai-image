@@ -151,7 +151,7 @@ window.__ModuleLoader__.load({
   }
   return { kind, definition, info, images, versions };
 })();
-    const installedVersion = "1.9.0";
+    const installedVersion = "1.9.1";
     const createUpdateClient = function createUpdateClient({ currentVersion, fetcher, storage, now = Date.now,
   setTimer = setTimeout, clearTimer = clearTimeout }) {
   const interval = 86400000, key = `dsh.openaiImage.updates.v1:${currentVersion}`;
@@ -167,7 +167,8 @@ window.__ModuleLoader__.load({
     if (result.status === 'error') return true;
     const release = result.release, file = `dsh-openai-image-${release?.version}.tgz`;
     return /^\d+\.\d+\.\d+$/.test(release?.version) && ['compatible', 'incompatible', 'unknown'].includes(result.compatibility)
-      && Array.isArray(release.dshVersions) && ['zh', 'en'].every(lang => Array.isArray(release.notes?.[lang]) && release.notes[lang].every(line => typeof line === 'string'))
+      && Array.isArray(release.dshVersions) && (release.dshRange === undefined || typeof release.dshRange === 'string')
+      && ['zh', 'en'].every(lang => Array.isArray(release.notes?.[lang]) && release.notes[lang].every(line => typeof line === 'string'))
       && release.links?.gitee === `https://gitee.com/un-important/dsh-openai-image/raw/main/${file}`
       && release.links?.github === `https://raw.githubusercontent.com/NL02040616/dsh-openai-image/main/${file}`;
   };
@@ -420,10 +421,10 @@ window.__ModuleLoader__.load({
               h('button', { type: 'button', style: buttonStyle, disabled: state.checking, onClick: () => { setMessage(''); return updates.check(); } }, t(state.checking ? 'checkingUpdate' : 'checkUpdate')),
               h('button', { type: 'button', style: buttonStyle, onClick: updates.close }, t('closeUpdate'))),
             h('p', { role: 'status' }, state.checking ? t('checkingUpdate') : t(!result ? 'notChecked' : result.status === 'error' ? 'updateFailed' : newer ? 'updateBadge' : 'upToDate')),
-            release && h('div', null,
+            release && (newer || release.version === installedVersion) && h('div', null,
               h('div', null, `${t('latest')} ${release.version} · ${release.publishedAt} · ${result.source}`),
               h('div', null, t(result.compatibility === 'compatible' ? 'compatibleDsh' : result.compatibility === 'incompatible' ? 'incompatibleDsh' : 'unknownDsh')),
-              h('div', null, `${t('supportedDsh')}：${release.dshVersions.join(', ')}`),
+              h('div', null, `${t('supportedDsh')}：${release.dshRange ?? release.dshVersions.join(', ')}`),
               h('ul', null, notes.map((line, i) => h('li', { key: i }, line))),
               newer && h('div', null,
                 h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 6 } },
